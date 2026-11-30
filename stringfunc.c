@@ -1,176 +1,100 @@
-#include <stdlib.h>
+#include <stdio.h>
 #include "stringfunc.h"
 
-static int bukva(int znak)
+int simvol_slova(int c)
 {
-    /* В KOI8-R русские буквы занимают коды 192–255, ё и Ё — 163 и 179. */
-    return (znak >= 'a' && znak <= 'z') || (znak >= 'A' && znak <= 'Z') ||
-           (znak >= 192 && znak <= 255) || znak == 163 || znak == 179;
+    /* Русские буквы в KOI8-R, включая ё и Ё. */
+    return (c >= 192 && c <= 255) || c == 163 || c == 179 ||
+           (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+           (c >= '0' && c <= '9');
 }
 
-static int cifra(int znak)
+int probel(int c)
 {
-    return znak >= '0' && znak <= '9';
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r';
 }
 
-static int probel(int znak)
+void chastoty(unsigned char tekst[], int n)
 {
-    return znak == ' ' || znak == '\t' || znak == '\n' || znak == '\r';
-}
-
-static size_t dlina_slova(const unsigned char *slovo, size_t ostatok)
-{
-    size_t i = 0;
-    while (i < ostatok && (bukva(slovo[i]) || cifra(slovo[i])))
-        i++;
-    return i;
-}
-
-static int est_defis(const unsigned char *slovo, size_t dlina)
-{
-    for (size_t i = 0; i < dlina; i++)
-        if (slovo[i] == '-')
-            return 1;
-    return 0;
-}
-
-static void kopirovat(unsigned char *kuda, const unsigned char *otkuda, size_t dlina)
-{
-    for (size_t i = 0; i < dlina; i++)
-        kuda[i] = otkuda[i];
-}
-
-unsigned char *chitat_tekst(FILE *vhod, size_t *dlina)
-{
-    size_t razmer = 256;
-    unsigned char *tekst = malloc(razmer);
-    int znak;
-
-    *dlina = 0;
-    if (tekst == NULL)
-        return NULL;
-
-    while ((znak = fgetc(vhod)) != EOF)
-    {
-        if (*dlina == razmer)
-        {
-            if (razmer > (size_t)-1 / 2)
-            {
-                free(tekst);
-                return NULL;
-            }
-            razmer *= 2;
-            unsigned char *novy = malloc(razmer);
-            if (novy == NULL)
-            {
-                free(tekst);
-                return NULL;
-            }
-            kopirovat(novy, tekst, *dlina);
-            free(tekst);
-            tekst = novy;
-        }
-        tekst[*dlina] = (unsigned char)znak;
-        (*dlina)++;
-    }
-
-    if (ferror(vhod))
-    {
-        free(tekst);
-        return NULL;
-    }
-    return tekst;
-}
-
-/* Задача 1: вывести частоты символов. */
-void chastoty(const unsigned char *tekst, size_t dlina, FILE *vyhod)
-{
-    size_t kol[256] = {0};
-
-    for (size_t i = 0; i < dlina; i++)
+    int kol[256] = {0};
+    int i;
+    for (i = 0; i < n; i++)
         kol[tekst[i]]++;
 
-    /* По возрастанию кода KOI8-R. Прочие управляющие знаки выводим как \xHH. */
-    for (int znak = 0; znak < 256; znak++)
+    for (i = 0; i < 256; i++)
     {
-        if (kol[znak] == 0)
-            continue;
-        switch (znak)
+        if (kol[i] > 0)
         {
-            case '\n': fputs("\\n", vyhod); break;
-            case '\t': fputs("\\t", vyhod); break;
-            case '\r': fputs("\\r", vyhod); break;
-            default:
-                if (znak < 32 || znak == 127)
-                    fprintf(vyhod, "\\x%02X", (unsigned)znak);
-                else
-                    fputc(znak, vyhod);
-        }
-        fprintf(vyhod, "\t%zu\n", kol[znak]);
-    }
-}
-
-/* Задача 2/2: подсчитать слова длиной от одного до пяти символов. */
-void korotkie_slova(const unsigned char *tekst, size_t dlina, FILE *vyhod)
-{
-    size_t i = 0, kol = 0;
-    while (i < dlina)
-    {
-        size_t slovo = dlina_slova(tekst + i, dlina - i);
-        if (slovo == 0)
-            i++;
-        else
-        {
-            if (slovo <= 5)
-                kol++;
-            i += slovo;
-        }
-    }
-    fprintf(vyhod, "%zu\n", kol);
-}
-
-/* Задача 3/6: вывести непробельные фрагменты с дефисом. */
-void slova_s_defisom(const unsigned char *tekst, size_t dlina, FILE *vyhod)
-{
-    size_t i = 0;
-    while (i < dlina)
-    {
-        while (i < dlina && probel(tekst[i]))
-            i++;
-        size_t nachalo = i;
-        while (i < dlina && !probel(tekst[i]))
-            i++;
-
-        /* Дефис подходит в любой позиции, в том числе сам по себе. */
-        if (est_defis(tekst + nachalo, i - nachalo))
-        {
-            for (size_t j = nachalo; j < i; j++)
-                fputc(tekst[j], vyhod);
-            fputc('\n', vyhod);
+            if (i == '\n') printf("\\n");
+            else if (i == '\t') printf("\\t");
+            else if (i == '\r') printf("\\r");
+            else if (i < 32 || i == 127) printf("\\x%02X", (unsigned)i);
+            else putchar(i);
+            printf("\t%d\n", kol[i]);
         }
     }
 }
 
-/* Задача 4/2: поменять местами части каждого слова. */
-void pomenyat_chasti(const unsigned char *tekst, size_t dlina, FILE *vyhod)
+int korotkie_slova(unsigned char tekst[], int n)
 {
-    size_t i = 0;
-    while (i < dlina)
+    int i = 0, kol = 0;
+    while (i < n)
     {
-        size_t slovo = dlina_slova(tekst + i, dlina - i);
-        if (slovo == 0)
-        {
-            fputc(tekst[i], vyhod);
+        int nachalo = i;
+        while (i < n && simvol_slova(tekst[i]))
             i++;
+        if (i == nachalo)
+            i++;
+        else if (i - nachalo <= 5)
+            kol++;
+    }
+    return kol;
+}
+
+void slova_s_defisom(unsigned char tekst[], int n)
+{
+    int i = 0;
+    while (i < n)
+    {
+        while (i < n && probel(tekst[i]))
+            i++;
+        int nachalo = i;
+        int defis = 0;
+        while (i < n && !probel(tekst[i]))
+        {
+            if (tekst[i] == '-')
+                defis = 1;
+            i++;
+        }
+        if (defis)
+        {
+            for (int j = nachalo; j < i; j++)
+                putchar(tekst[j]);
+            putchar('\n');
+        }
+    }
+}
+
+void pomenyat_chasti(unsigned char tekst[], int n)
+{
+    int i = 0;
+    while (i < n)
+    {
+        if (simvol_slova(tekst[i]))
+        {
+            int nachalo = i;
+            while (i < n && simvol_slova(tekst[i]))
+                i++;
+            int seredina = i - (i - nachalo) / 2;
+            for (int j = seredina; j < i; j++)
+                putchar(tekst[j]);
+            for (int j = nachalo; j < seredina; j++)
+                putchar(tekst[j]);
         }
         else
         {
-            size_t seredina = i + (slovo - slovo / 2);
-            for (size_t j = seredina; j < i + slovo; j++)
-                fputc(tekst[j], vyhod);
-            for (size_t j = i; j < seredina; j++)
-                fputc(tekst[j], vyhod);
-            i += slovo;
+            putchar(tekst[i]);
+            i++;
         }
     }
 }
